@@ -122,10 +122,6 @@ export function AdminApp() {
     <div className="adm">
       <header className="adm-top">
         <div className="adm-wrap adm-top-row">
-          <Link to="/admin" className="adm-brand">
-            <span className="brand-mark"><BrandMark size={18} /></span>
-            <span>Encantos <small>Painel</small></span>
-          </Link>
           <nav className="adm-tabs" aria-label="Seções do painel">
             {GROUPS.map((g) => (
               <div key={g.label ?? "hoje"} className="adm-tab-group" role="group" aria-label={g.label ?? "Hoje"}>

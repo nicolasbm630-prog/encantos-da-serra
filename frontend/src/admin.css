@@ -212,7 +212,7 @@ button.adm-kpi:disabled { cursor: default; }
 .adm-pform .adm-head { margin-bottom: 0; }
 .adm-pform-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .adm-pform-main, .adm-pform-side { display: grid; gap: 16px; }
-.adm-pform-side { position: sticky; top: 76px; }
+.adm-pform-side { position: sticky; top: calc(var(--adm-top-h) + 16px); }
 @media (max-width: 1000px) { .adm-pform-grid { grid-template-columns: 1fr; } .adm-pform-side { position: static; } }
 .adm-section { display: grid; gap: 14px; padding: 20px 22px; overflow: visible; }
 .adm-section h2 { font-family: var(--sans); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
@@ -483,7 +483,7 @@ button.adm-kpi:disabled { cursor: default; }
 .sel-col { width: 36px; }
 .sel-col input { width: 18px; height: 18px; accent-color: var(--green-800); cursor: pointer; }
 .adm-row[data-selected] { background: var(--green-50); }
-.bulk-bar { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; background: var(--green-950); color: #f3eadf; box-shadow: var(--shadow-lg); }
+.bulk-bar { position: sticky; top: calc(var(--adm-top-h) + 8px); z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; background: var(--green-950); color: #f3eadf; box-shadow: var(--shadow-lg); }
 .bulk-bar small { opacity: .8; }
 .bulk-bar .btn-outline { background: transparent; border-color: rgba(255, 255, 255, .5); color: #fff; }
 .bulk-bar .btn-link { color: var(--gold); margin-left: auto; }
@@ -501,4 +501,24 @@ button.adm-kpi:disabled { cursor: default; }
   .inv-table td.bar-col { display: none; }
   .inv-table td.actions .adm-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
   .inv-filter { flex: 1; min-width: 0; }
+}
+
+/* ---------- Cabeçalho do painel: nada cortado nem quebrado ---------- */
+.adm { --adm-top-h: 60px; }
+.adm-user { flex-shrink: 0; }
+.adm-tab, .adm-tab-label, .adm-link { white-space: nowrap; }
+.adm-tabs { min-width: 0; margin-left: -14px; overflow-x: auto; scrollbar-width: none; }
+.adm-tabs::-webkit-scrollbar { display: none; }
+/* Pontos de troca medidos com as 10 abas: títulos dos grupos só acima de 1420px;
+   "Ver loja" vira só ícone até 1340px; as abas ficam só com ícone até 1280px. */
+@media (max-width: 1420px) { .adm-tab-group-label { display: none; } .adm-tab { padding: 0 10px; } .adm-tabs { margin-left: -10px; } }
+@media (max-width: 1340px) { .adm-link span { display: none; } }
+@media (max-width: 1280px) {
+  .adm-tab { min-width: 40px; justify-content: center; }
+  .adm-tab-label { display: inline; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Celular: sem espaço para os 10 ícones, o menu rola de lado e esmaece na borda para mostrar que tem mais. */
+@media (max-width: 560px) {
+  .adm-tabs { margin-left: -12px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+  .adm-tab-group-items { gap: 0; }
 }
