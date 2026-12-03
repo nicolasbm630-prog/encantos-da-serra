@@ -105,7 +105,7 @@ export async function productBatches(productId: number) {
 export async function transitionOrder(
   code: string,
   to: string,
-  opts: { message: string; temperatureC?: number; userId: number; force?: boolean },
+  opts: { message: string; temperatureC?: number; userId: number | null; force?: boolean }, // null = automático (pagamentos)
 ) {
   // Expedir fora da fila tira estoque de pedidos mais antigos: só com confirmação explícita (force).
   if (to === "in_transit" && !opts.force) {
@@ -187,7 +187,8 @@ export const EXPIRY_WARNING_DAYS = 10;
 
 type InventoryRow = {
   id: number; sku: string; name: string; slug: string; imageUrl: string | null; unitLabel: string; boxSize: number;
-  minStockUnits: number; active: boolean; producerName: string; onHand: number; reserved: number; available: number;
+  minStockUnits: number; active: boolean; producerName: string; producerId: number; categoryName: string; categorySlug: string;
+  onHand: number; reserved: number; available: number;
   lastMovementAt: Date | null; shelfLifeDays: number | null; nextExpiry: Date | null; expiredUnits: number; expiringUnits: number;
 };
 
@@ -195,7 +196,8 @@ export async function inventoryOverview() {
   const [rows, coverage] = await Promise.all([
     db()`
       select p.id, p.sku, p.name, p.slug, p.image_url as "imageUrl", p.unit_label as "unitLabel", p.box_size as "boxSize",
-             p.min_stock_units as "minStockUnits", p.active, pr.name as "producerName",
+             p.min_stock_units as "minStockUnits", p.active, pr.name as "producerName", pr.id as "producerId",
+             c.name as "categoryName", c.slug as "categorySlug",
              ps.on_hand as "onHand", ps.reserved, ps.available,
              (select max(created_at) from stock_movements m where m.product_id = p.id) as "lastMovementAt",
              p.shelf_life_days as "shelfLifeDays", b.next_expiry as "nextExpiry",
@@ -206,7 +208,8 @@ export async function inventoryOverview() {
                sum(quantity) filter (where expires_at <= now()) as expired,
                sum(quantity) filter (where expires_at > now() and expires_at <= now() + make_interval(days => ${EXPIRY_WARNING_DAYS})) as expiring
         from stock_batches sb where sb.product_id = p.id and sb.quantity > 0
-      ) b on true join producers pr on pr.id = p.producer_id join product_stock ps on ps.product_id = p.id
+      ) b on true join producers pr on pr.id = p.producer_id join categories c on c.id = p.category_id
+      join product_stock ps on ps.product_id = p.id
       order by p.name` as Promise<InventoryRow[]>,
     openOrdersCoverage(),
   ]);
@@ -249,8 +252,9 @@ export async function ordersBoard(filter: (typeof ORDER_FILTERS)[number], q?: st
     db().unsafe(
       `select o.id, o.code, o.channel, o.status, o.total_cents as "totalCents", o.created_at as "createdAt",
               o.scheduled_delivery::text as "scheduledDelivery", o.shipped_at as "shippedAt", o.cep,
-              o.delivery_changed_at as "deliveryChangedAt",
-              u.name as "customerName", u.email as "customerEmail", b.trade_name as "tradeName", dr.name as "region",
+              o.delivery_changed_at as "deliveryChangedAt", o.source, o.conversation_id as "conversationId",
+              o.discount_cents as "discountCents", u.phone as "customerPhone",
+              u.name as "customerName", case when u.email like '%@clientes.encantos' then null else u.email end as "customerEmail", b.trade_name as "tradeName", dr.name as "region",
               coalesce((select json_agg(json_build_object('productId', i.product_id, 'name', i.product_name, 'sku', p.sku,
                          'imageUrl', p.image_url, 'mode', i.mode, 'quantity', i.quantity, 'units', i.units,
                          'totalCents', i.total_cents) order by i.id)
@@ -259,7 +263,7 @@ export async function ordersBoard(filter: (typeof ORDER_FILTERS)[number], q?: st
        left join business_accounts b on b.user_id = u.id
        left join delivery_regions dr on dr.id = o.delivery_region_id
        where o.status = any($1::text[])
-         and ($2::text is null or lower(o.code) like $2 or lower(u.name) like $2 or lower(coalesce(b.trade_name, '')) like $2)
+         and ($2::text is null or lower(o.code) like $2 or lower(u.name) like $2 or lower(coalesce(b.trade_name, '')) like $2 or coalesce(u.phone, '') like $2)
        order by o.created_at desc
        limit 200`,
       [`{${statuses.join(",")}}`, term],

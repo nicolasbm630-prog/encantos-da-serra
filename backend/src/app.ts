@@ -8,6 +8,7 @@ import { db } from "./db";
 import { AppError } from "./lib/errors";
 import type { AppEnv } from "./lib/types";
 import { adminRoutes } from "./routes/admin";
+import { attendanceRoutes, whatsappPublicRoutes } from "./routes/attendance";
 import { authRoutes } from "./routes/auth";
 import { cartRoutes } from "./routes/cart";
 import { catalogRoutes } from "./routes/catalog";
@@ -16,6 +17,8 @@ import { deliveryRoutes } from "./routes/delivery";
 import { homeRoutes } from "./routes/home";
 import { meRoutes } from "./routes/me";
 import { orderRoutes } from "./routes/orders";
+import { paymentAdminRoutes, paymentWebhookRoutes } from "./routes/payments";
+import { botCentralRoutes } from "./routes/botCentral";
 import { proposalRoutes } from "./routes/proposals";
 import { wholesaleRoutes } from "./routes/wholesale";
 import { docsPage } from "./docs";
@@ -33,6 +36,11 @@ export function createApp() {
     .route("/delivery", deliveryRoutes)
     .route("/supplier-proposals", proposalRoutes)
     .route("/contact", contactRoutes)
+    .route("/whatsapp", whatsappPublicRoutes)
+    .route("/payments", paymentWebhookRoutes)
+    .route("/admin/pagamentos", paymentAdminRoutes)
+    .route("/admin/robo", botCentralRoutes)
+    .route("/admin/atendimento", attendanceRoutes)
     .route("/admin", adminRoutes);
 
   const app = new Hono<AppEnv>();

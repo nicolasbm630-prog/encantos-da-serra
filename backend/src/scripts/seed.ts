@@ -34,7 +34,8 @@ await sql.begin(async (tx) => {
   if (reset) {
     await tx.unsafe(`truncate users, business_accounts, producers, categories, products, price_tiers, lots, favorites,
       carts, cart_items, delivery_regions, orders, order_items, order_events, quote_requests, supplier_proposals,
-      proposal_attachments, contact_messages, site_settings, stock_movements, stock_batches, stock_batch_moves
+      proposal_attachments, contact_messages, site_settings, stock_movements, stock_batches, stock_batch_moves,
+      wa_contacts, conversations, conversation_messages
       restart identity cascade`);
     // Sequências dos códigos (PED-, COT-, EDS-) não pertencem a nenhuma tabela: zerar à parte.
     await tx.unsafe(`alter sequence order_code_seq restart; alter sequence quote_code_seq restart;
@@ -152,6 +153,9 @@ await sql.begin(async (tx) => {
     municipalities: 62,
     on_time_pickup_pct: 98,
     average_payment_days: 7,
+    // Atendimento pelo WhatsApp (troque pelo número real em Painel → Atendimento → Configurações).
+    whatsapp: { number: "5531999990000", displayNumber: "(31) 99999-0000", hours: "Seg a sex, 8h às 18h · Sáb, 8h às 12h" },
+    shop_mode: "whatsapp",
   };
   for (const [key, value] of Object.entries(settings)) {
     await tx`insert into site_settings (key, value) values (${key}, ${JSON.stringify(value)}::text::jsonb)`;
@@ -255,6 +259,33 @@ await sql.begin(async (tx) => {
   await tx`select rebuild_stock_batches()`;
 });
 
-console.log("Seed concluído: 4 categorias, 5 produtores, 12 produtos, 5 regiões, 3 usuários e 6 pedidos de demonstração.");
+// ---- Conversas de demonstração do WhatsApp: passam pelo chatbot de verdade ----
+const { handleInbound, agentReply, assume, setStage } = await import("../repos/conversations");
+const say = async (phone: string, name: string, ...texts: string[]) => {
+  for (const text of texts) await handleInbound({ phone, name, text });
+};
+const [adminUser] = await sql`select id, name, email, role from users where email = 'admin@encantos.test'`;
+const conversationIdOf = async (phone: string) =>
+  (await sql`select cv.id from conversations cv join wa_contacts c on c.id = cv.contact_id where c.phone = ${phone} order by cv.id desc limit 1`)[0].id as number;
+
+// 1) Compra completa pelo bot → pedido criado e na fila para combinar o pagamento.
+await say("5531988881111", "Mariana Souza", "Oi, boa tarde!", "1", "2", "1", "2", "2", "30130-000", "Rua Pernambuco, 455", "Funcionários", "Belo Horizonte/MG", "apto 302", "1");
+// 2) Atacado: bot coleta a necessidade e transfere.
+await say("5531977772222", "Rafael — Sabor da Serra", "Olá", "3", "Restaurante Sabor da Serra, em Nova Lima. Queremos 4 caixas de Canastra meia-cura e 2 de manteiga por semana.");
+// 3) Cliente pediu atendente; responsável já respondeu e aguarda o cliente.
+await say("5521966663333", "Carla Mendes", "oi", "atendente");
+let id = await conversationIdOf("5521966663333");
+await assume(id, adminUser);
+await agentReply(id, adminUser, "Oi, Carla! Aqui é da Encantos. Como posso te ajudar?");
+// 4) Navegando com o bot (ainda sem pedido).
+await say("5511955554444", "Pedro Lima", "bom dia", "1", "4");
+// 5) Encerrada sem pedido.
+await say("5537944445555", "Lucas Ferreira", "oi", "4", "69000000", "0");
+await say("5537944445555", "Lucas Ferreira", "atendente");
+id = await conversationIdOf("5537944445555");
+await agentReply(id, adminUser, "Oi, Lucas! Por enquanto não entregamos em Manaus, mas avisamos assim que abrirmos a rota.");
+await setStage(id, adminUser, "lost", "Fora da área de entrega");
+
+console.log("Seed concluído: 4 categorias, 5 produtores, 12 produtos, 5 regiões, 3 usuários, 7 pedidos e 5 conversas de WhatsApp de demonstração.");
 console.log("Logins: admin@encantos.test, cliente@encantos.test, compras@encantos.test (senha = SEED_PASSWORD).");
 await closeDb();

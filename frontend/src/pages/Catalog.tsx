@@ -44,7 +44,11 @@ export function CatalogPage() {
   const q = search.get("q") ?? "";
   const milk = search.get("milk") ?? "";
   const awarded = search.has("premiados") || search.get("awarded") === "true";
-  const cure = search.get("cura") ?? (search.has("cureMin") || search.has("cureMax") ? `${search.get("cureMin") ?? ""}-${search.get("cureMax") ?? ""}` : "");
+  const cure =
+    search.get("cura") ??
+    (search.has("cureMin") || search.has("cureMax")
+      ? `${search.get("cureMin") ?? ""}-${search.get("cureMax") ?? ""}`
+      : "");
   const sort = search.get("ordem") ?? "featured";
   const page = Number(search.get("pagina") ?? 1);
 
@@ -54,80 +58,207 @@ export function CatalogPage() {
 
   const set = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(search);
-    for (const k of ["category", "producer", "awarded", "cureMin", "cureMax", "minWeight", "maxWeight"]) next.delete(k);
+    for (const k of [
+      "category",
+      "producer",
+      "awarded",
+      "cureMin",
+      "cureMax",
+      "minWeight",
+      "maxWeight",
+    ])
+      next.delete(k);
     if (category && !("categoria" in changes)) next.set("categoria", category);
     if (cure && !("cura" in changes)) next.set("cura", cure);
     if (awarded && !("premiados" in changes)) next.set("premiados", "1");
-    for (const [k, v] of Object.entries(changes)) (v ? next.set(k, v) : next.delete(k));
+    for (const [k, v] of Object.entries(changes))
+      v ? next.set(k, v) : next.delete(k);
     if (!("pagina" in changes)) next.delete("pagina");
     const s = next.toString();
     navigate(`/produtos${s ? `?${s}` : ""}`, { scroll: "pagina" in changes });
   };
 
-  const currentCategory = categories.data?.categories.find((c) => c.slug === category);
-  useEffect(() => { document.title = `${currentCategory?.name ?? "Produtos"} · Encantos da Serra`; }, [currentCategory]);
+  const currentCategory = categories.data?.categories.find(
+    (c) => c.slug === category,
+  );
+  useEffect(() => {
+    document.title = `${currentCategory?.name ?? "Produtos"} · Encantos da Serra`;
+  }, [currentCategory]);
   const hasFilters = !!(category || producer || q || milk || awarded || cure);
 
   return (
     <>
       <div className="container page-head">
-        <nav className="breadcrumb" aria-label="Você está em"><Link to="/">Início</Link><span aria-hidden="true">/</span><span aria-current="page">Produtos</span></nav>
-        <h1>{q ? `Resultados para “${q}”` : currentCategory?.name ?? "Todos os produtos"}</h1>
+        <nav className="breadcrumb" aria-label="Você está em">
+          <Link to="/">Início</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Produtos</span>
+        </nav>
+        <h1>
+          {q
+            ? `Resultados para “${q}”`
+            : (currentCategory?.name ?? "Todos os produtos")}
+        </h1>
         {producer && <p>Produtos deste produtor.</p>}
       </div>
       <div className="container catalog">
-        <aside className="filters" id="filtros" data-open={open} aria-label="Filtros">
+        <aside
+          className="filters"
+          id="filtros"
+          data-open={open}
+          aria-label="Filtros"
+        >
           <div>
             <h2>Categoria</h2>
             <div className="filter-list">
-              <button className="filter-opt" aria-pressed={!category} onClick={() => set({ categoria: null })}>Todas</button>
+              <button
+                className="filter-opt"
+                aria-pressed={!category}
+                onClick={() => set({ categoria: null })}
+              >
+                Todas
+              </button>
               {categories.data?.categories.map((c) => (
-                <button key={c.slug} className="filter-opt" aria-pressed={category === c.slug} onClick={() => set({ categoria: c.slug })}>
-                  {c.name}<small>{c.productCount}</small>
+                <button
+                  key={c.slug}
+                  className="filter-opt"
+                  aria-pressed={category === c.slug}
+                  onClick={() => set({ categoria: c.slug })}
+                >
+                  {c.name}
+                  <small>{c.productCount}</small>
                 </button>
               ))}
             </div>
           </div>
           <div>
             <h2>Leite</h2>
-            <div className="filter-list">{MILK.map((m) => <button key={m.value} className="filter-opt" aria-pressed={milk === m.value} onClick={() => set({ milk: m.value || null })}>{m.label}</button>)}</div>
+            <div className="filter-list">
+              {MILK.map((m) => (
+                <button
+                  key={m.value}
+                  className="filter-opt"
+                  aria-pressed={milk === m.value}
+                  onClick={() => set({ milk: m.value || null })}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
             <h2>Cura</h2>
-            <div className="filter-list">{CURE.map((m) => <button key={m.value} className="filter-opt" aria-pressed={cure === m.value} onClick={() => set({ cura: m.value || null })}>{m.label}</button>)}</div>
+            <div className="filter-list">
+              {CURE.map((m) => (
+                <button
+                  key={m.value}
+                  className="filter-opt"
+                  aria-pressed={cure === m.value}
+                  onClick={() => set({ cura: m.value || null })}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
             <h2>Prêmios</h2>
-            <div className="filter-list"><button className="filter-opt" aria-pressed={awarded} onClick={() => set({ premiados: awarded ? null : "1" })}>Só premiados</button></div>
+            <div className="filter-list">
+              <button
+                className="filter-opt"
+                aria-pressed={awarded}
+                onClick={() => set({ premiados: awarded ? null : "1" })}
+              >
+                Só premiados
+              </button>
+            </div>
           </div>
-          {hasFilters && <button className="btn btn-outline btn-sm" onClick={() => navigate("/produtos")}>Limpar filtros</button>}
+          {hasFilters && (
+            <button
+              className="btn btn-outline btn-sm"
+              onClick={() => navigate("/produtos")}
+            >
+              Limpar filtros
+            </button>
+          )}
         </aside>
 
         <div>
           <div className="catalog-bar">
-            <span className="muted" role="status">{loading ? "Buscando…" : `${data?.total ?? 0} produto${data?.total === 1 ? "" : "s"}`}</span>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <button className="btn btn-outline btn-sm filters-toggle" aria-expanded={open} aria-controls="filtros" onClick={() => setOpen((o) => !o)}><Icon name="sliders" className="icon-sm" />{open ? "Fechar filtros" : "Filtros"}</button>
-              <select className="select" value={sort} onChange={(e) => set({ ordem: e.target.value === "featured" ? null : e.target.value })} aria-label="Ordenar">
-                {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            <span className="muted" role="status">
+              {loading
+                ? "Buscando…"
+                : `${data?.total ?? 0} produto${data?.total === 1 ? "" : "s"}`}
+            </span>
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+                alignItems: "center",
+                flexWrap: "wrap",
+              }}
+            >
+              <button
+                className="btn btn-outline btn-sm filters-toggle"
+                aria-expanded={open}
+                aria-controls="filtros"
+                onClick={() => setOpen((o) => !o)}
+              >
+                <Icon name="sliders" className="icon-sm" />
+                {open ? "Fechar filtros" : "Filtros"}
+              </button>
+              <select
+                className="select"
+                value={sort}
+                onChange={(e) =>
+                  set({
+                    ordem:
+                      e.target.value === "featured" ? null : e.target.value,
+                  })
+                }
+                aria-label="Ordenar"
+              >
+                {SORTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
           <div className="product-grid cols-3">
-            {loading && !data ? <ProductSkeletons count={6} /> : data?.items.map((p) => <ProductCard key={p.id} product={p} />)}
+            {loading && !data ? (
+              <ProductSkeletons count={6} />
+            ) : (
+              data?.items.map((p) => <ProductCard key={p.id} product={p} />)
+            )}
           </div>
           {!loading && data?.items.length === 0 && (
             <div className="empty card">
               <h3>Nenhum produto com esses filtros</h3>
               <p>Tente remover algum filtro ou buscar por outro termo.</p>
-              <button className="btn btn-outline btn-sm" onClick={() => navigate("/produtos")}>Ver tudo</button>
+              <button
+                className="btn btn-outline btn-sm"
+                onClick={() => navigate("/produtos")}
+              >
+                Ver tudo
+              </button>
             </div>
           )}
           {data && data.totalPages > 1 && (
             <nav className="pagination" aria-label="Páginas">
-              {Array.from({ length: data.totalPages }, (_, i) => i + 1).map((n) => (
-                <button key={n} aria-label={`Página ${n}`} aria-current={n === page ? "page" : undefined} onClick={() => set({ pagina: n === 1 ? null : String(n) })}>{n}</button>
-              ))}
+              {Array.from({ length: data.totalPages }, (_, i) => i + 1).map(
+                (n) => (
+                  <button
+                    key={n}
+                    aria-label={`Página ${n}`}
+                    aria-current={n === page ? "page" : undefined}
+                    onClick={() => set({ pagina: n === 1 ? null : String(n) })}
+                  >
+                    {n}
+                  </button>
+                ),
+              )}
             </nav>
           )}
         </div>

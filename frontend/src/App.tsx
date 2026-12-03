@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { AdminApp } from "./admin/AdminApp";
+import { CartBar, CartDrawer } from "./components/CartDrawer";
 import { CookieBanner, Toasts } from "./components/Chrome";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
@@ -14,6 +15,7 @@ import { StoryPage } from "./pages/StoryPage";
 import { WholesalePage } from "./pages/WholesalePage";
 import { Link, matchPath, RouterProvider, useLocation } from "./router";
 import { StoreProvider } from "./store";
+import { WhatsAppFloat } from "./whatsapp";
 
 function NotFound() {
   return (
@@ -69,6 +71,9 @@ function Shell() {
       <main id="conteudo" tabIndex={-1}><Routes /></main>
       <Footer />
       <Toasts />
+      <CartBar />
+      <WhatsAppFloat />
+      <CartDrawer />
       <CookieBanner />
     </>
   );

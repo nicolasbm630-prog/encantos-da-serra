@@ -4,6 +4,7 @@ import { brl, longDate, shortDate } from "../format";
 import { Icon } from "../icons";
 import { navigate } from "../router";
 import { useDebounced, useStore } from "../store";
+import { useWhatsApp, wholesaleMessage, WhatsAppButton } from "../whatsapp";
 import { Stepper } from "./Chrome";
 
 type CatalogItem = { id: number; sku: string; name: string; packaging: string; tiers: Tier[]; availableBoxes: number };
@@ -49,6 +50,10 @@ export function QuickOrder({ nextRoute }: { nextRoute?: { date: string } | null 
   const setBoxes = (sku: string, boxes: number) => setRows((rs) => rs.map((r) => (r.sku === sku ? { ...r, boxes } : r)));
   const remove = (sku: string) => setRows((rs) => rs.filter((r) => r.sku !== sku));
 
+  const wa = useWhatsApp();
+  // Venda pelo WhatsApp: a lista montada vira a mensagem e a negociação continua com o comercial.
+  const waHref = wa.link(wholesaleMessage(rows.filter((r) => r.boxes > 0).map((r) => ({ name: bySku.get(r.sku)?.name ?? r.sku, boxes: r.boxes }))));
+
   const requestQuote = async () => {
     if (!user) { navigate("/entrar?tipo=empresa&next=/atacado%23pedido-rapido"); return; }
     if (user.role !== "business" && user.role !== "admin") {
@@ -73,7 +78,7 @@ export function QuickOrder({ nextRoute }: { nextRoute?: { date: string } | null 
           <span className="icon-circle" style={{ background: "var(--green-800)", color: "var(--gold)" }}><Icon name="receipt" className="icon-sm" /></span>
           <div>
             <strong>Pedido rápido · {account?.tradeName ?? "Simulação"}</strong>
-            <small>{account ? `Tabela ${account.priceTable}${account.validUntil ? ` • validade ${longDate(account.validUntil)}` : ""}` : "Tabela B2B Sudeste • entre com sua conta B2B para pedir"}</small>
+            <small>{account ? `Tabela ${account.priceTable}${account.validUntil ? ` • validade ${longDate(account.validUntil)}` : ""}` : wa.viaWhatsApp ? "Tabela B2B Sudeste • preço final combinado com o comercial" : "Tabela B2B Sudeste • entre com sua conta B2B para pedir"}</small>
           </div>
         </div>
         {nextRoute && <span className="route-dot">Próxima rota: {shortDate(nextRoute.date)}</span>}
@@ -141,9 +146,13 @@ export function QuickOrder({ nextRoute }: { nextRoute?: { date: string } | null 
             <small>Total estimado • {priced?.totals.boxes ?? 0} caixas</small>
             <b>{brl(priced?.totals.totalCents ?? 0)}</b>
           </div>
-          <button className="btn btn-primary btn-lg" onClick={requestQuote} disabled={sending || !priced}>
-            Pedir cotação <Icon name={sending ? "loader" : "arrowRight"} className={sending ? "icon spin" : "icon"} />
-          </button>
+          {wa.viaWhatsApp ? (
+            <WhatsAppButton href={waHref} className="btn-lg" disabled={!priced}>Negociar pelo WhatsApp</WhatsAppButton>
+          ) : (
+            <button className="btn btn-primary btn-lg" onClick={requestQuote} disabled={sending || !priced}>
+              Pedir cotação <Icon name={sending ? "loader" : "arrowRight"} className={sending ? "icon spin" : "icon"} />
+            </button>
+          )}
         </div>
       </div>
     </div>

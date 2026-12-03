@@ -4,6 +4,7 @@ import { brl, dateTime, longDate, shortDate, STATUS_LABEL } from "../format";
 import { Icon } from "../icons";
 import { Link } from "../router";
 import { useApi, useStore } from "../store";
+import { useWhatsApp, WhatsAppButton } from "../whatsapp";
 import { useHome } from "./Home";
 
 type Regions = { regions: { id: number; name: string; cepRange: [string, string]; cutoffDays: number; routes: { date: string; weekday: string }[] }[] };
@@ -69,8 +70,27 @@ function RoutesCalendar() {
   );
 }
 
+// Com a venda pelo WhatsApp, o lugar das "Minhas cotações" vira o passo a passo da negociação.
+function NegotiateCard() {
+  const wa = useWhatsApp();
+  return (
+    <div className="card" style={{ padding: 24 }} id="cotacoes">
+      <h2 style={{ fontSize: 24, marginBottom: 8 }}>Como negociamos</h2>
+      <ol className="wa-steps">
+        <li>Monte a lista acima com a quantidade de caixas.</li>
+        <li>Clique em <b>Negociar pelo WhatsApp</b>: a lista vai pronta para o nosso comercial.</li>
+        <li>Combinamos preço, prazo de pagamento e o dia da rota refrigerada.</li>
+        <li>O pedido é registrado e você acompanha cada etapa pelo mesmo número.</li>
+      </ol>
+      {wa.number && <WhatsAppButton href={wa.link("Olá! Tenho interesse em compra para empresa (atacado).")}>Falar com o comercial</WhatsAppButton>}
+      {wa.hours && <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>Atendimento: {wa.hours}</p>}
+    </div>
+  );
+}
+
 export function WholesalePage() {
   const { data } = useHome();
+  const wa = useWhatsApp();
   useEffect(() => { document.title = "Atacado para empresas · Encantos da Serra"; }, []);
   return (
     <>
@@ -87,14 +107,14 @@ export function WholesalePage() {
       <section className="section-tight" id="pedido-rapido" aria-labelledby="pedido-rapido-titulo" style={{ paddingTop: 8 }}>
         <div className="container">
           <h2 id="pedido-rapido-titulo" className="sr-only">Pedido rápido</h2>
-          <p className="muted" style={{ margin: "0 0 16px" }}>Ajuste a quantidade de caixas e veja o preço mudar por faixa.</p>
+          <p className="muted" style={{ margin: "0 0 16px" }}>Ajuste a quantidade de caixas e veja o preço mudar por faixa.{wa.viaWhatsApp ? " Depois é só mandar a lista pelo WhatsApp." : ""}</p>
           <QuickOrder nextRoute={data?.highlights.nextColdShipment} />
         </div>
       </section>
       <section className="section-tight" style={{ paddingBottom: 80 }}>
         <div className="container two-col">
           <RoutesCalendar />
-          <MyQuotes />
+          {wa.viaWhatsApp ? <NegotiateCard /> : <MyQuotes />}
         </div>
       </section>
     </>

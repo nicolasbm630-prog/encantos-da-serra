@@ -12,7 +12,11 @@ export type BoardOrder = {
   deliveryChangedAt: string | null;
   cep: string;
   customerName: string;
-  customerEmail: string;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  source: "site" | "whatsapp" | "painel";
+  conversationId: number | null;
+  discountCents: number;
   tradeName: string | null;
   region: string | null;
   coverage: Coverage | null;
@@ -42,6 +46,9 @@ export type InventoryProduct = {
   minStockUnits: number;
   active: boolean;
   producerName: string;
+  producerId: number;
+  categoryName: string;
+  categorySlug: string;
   onHand: number;
   reserved: number;
   available: number;

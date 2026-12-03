@@ -33,7 +33,7 @@ export async function analytics(days: number) {
   const where = `${SOLD} and ($1::timestamptz is null or o.created_at >= $1) and o.created_at < $2`;
   const params = [r.from, r.to];
 
-  const [current, previous, daily, channels, products, categories, regions, statuses, inventory, pending] = await Promise.all([
+  const [current, previous, daily, channels, products, categories, regions, statuses, inventory, pending, sources, attendance] = await Promise.all([
     totals(r.from, r.to),
     r.prevFrom ? totals(r.prevFrom, r.from!) : Promise.resolve(null),
     // Uma linha por dia do período, inclusive dias sem venda (zero).
@@ -74,6 +74,31 @@ export async function analytics(days: number) {
       select (select count(*)::int from quote_requests where status = 'open') as "openQuotes",
              (select count(*)::int from supplier_proposals where status in ('submitted', 'in_review')) as "proposalsToReview",
              (select count(*)::int from contact_messages where not handled) as "unreadMessages"`,
+    // Onde as vendas nasceram: site, WhatsApp (bot ou responsável) ou painel.
+    db().unsafe(`
+      select o.source, coalesce(sum(o.total_cents), 0)::float8 as "revenueCents", count(*)::int as orders
+      from orders o where ${where} group by o.source`, params),
+    // Atendimento pelo WhatsApp no período (conversas abertas no período) + fila de agora.
+    db().unsafe(`
+      with cv as (
+        select * from conversations c where ($1::timestamptz is null or c.created_at >= $1) and c.created_at < $2
+      )
+      select
+        (select count(*)::int from cv) as conversations,
+        (select count(*)::int from cv where order_id is not null) as "withOrder",
+        (select count(*)::int from cv where stage = 'lost') as lost,
+        (select count(*)::int from cv where order_id is not null and first_human_reply_at is null) as "botOnlyOrders",
+        (select count(*)::int from cv where waiting_since is not null) as escalated,
+        (select round(avg(extract(epoch from (first_human_reply_at - waiting_since)) / 60))::int
+           from cv where waiting_since is not null and first_human_reply_at is not null and first_human_reply_at >= waiting_since) as "avgFirstReplyMinutes",
+        (select count(*)::int from conversations where stage = 'waiting') as "waitingNow",
+        (select count(*)::int from conversations where closed_at is null and unread_count > 0 and mode = 'human') as "unreadNow",
+        (select count(*)::int from conversations where closed_at is null) as "openNow",
+        (select extract(epoch from (now() - min(waiting_since)))::int / 60 from conversations where stage = 'waiting') as "oldestWaitingMinutes",
+        coalesce((select json_agg(json_build_object('topic', topic, 'count', n) order by n desc)
+           from (select topic, count(*)::int as n from cv group by topic) t), '[]'::json) as topics,
+        coalesce((select json_agg(json_build_object('reason', lost_reason, 'count', n) order by n desc)
+           from (select lost_reason, count(*)::int as n from cv where stage = 'lost' group by lost_reason limit 5) t), '[]'::json) as "lostReasons"`, params),
   ]);
 
   // Estoque: valor do físico a preço de varejo e situação da validade (fotografia de agora, não depende do período).
@@ -107,5 +132,11 @@ export async function analytics(days: number) {
       withShortage: inventory.summary.withShortage,
     },
     pending: pending[0],
+    sources,
+    attendance: (() => {
+      const a = attendance[0];
+      const parse = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
+      return { ...a, topics: parse(a.topics), lostReasons: parse(a.lostReasons) };
+    })(),
   };
 }

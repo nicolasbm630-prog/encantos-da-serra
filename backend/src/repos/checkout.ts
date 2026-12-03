@@ -92,12 +92,18 @@ export async function createOrder(input: {
   address: Address;
   notes?: string;
   afterCreate?: (tx: SQL, orderId: number) => Promise<void>;
+  // Pedidos do WhatsApp: origem, conversa, desconto negociado e caixa liberada pelo responsável.
+  source?: "site" | "whatsapp" | "painel";
+  conversationId?: number | null;
+  discountCents?: number;
+  allowBoxes?: boolean;
+  firstEvent?: string;
 }) {
   const { user, items, cep, address, notes } = input;
   if (items.length === 0) throw badRequest("Nenhum item no pedido");
 
   const hasBoxes = items.some((i) => i.mode === "box");
-  if (hasBoxes && user.role !== "business" && user.role !== "admin") {
+  if (hasBoxes && !input.allowBoxes && user.role !== "business" && user.role !== "admin") {
     throw forbidden("Compras por caixa são exclusivas de contas B2B");
   }
 
@@ -109,6 +115,8 @@ export async function createOrder(input: {
   const delivery = describeRegion(region, 1);
   const shipping = shippingCents(region, priced.totals.subtotalCents);
   const channel = hasBoxes ? "wholesale" : "retail";
+  const discount = Math.max(0, Math.round(input.discountCents ?? 0));
+  if (discount > priced.totals.subtotalCents) throw badRequest("O desconto não pode ser maior que o subtotal");
 
   const orderId = await db().begin(async (tx) => {
     // Reserva: trava as linhas dos produtos (ordem fixa evita deadlock) e confere o disponível
@@ -131,10 +139,10 @@ export async function createOrder(input: {
 
     const [order] = await tx`
       insert into orders (user_id, channel, subtotal_cents, discount_cents, shipping_cents, total_cents,
-                          cep, address, delivery_region_id, scheduled_delivery, notes)
-      values (${user.id}, ${channel}, ${priced.totals.subtotalCents}, 0, ${shipping},
-              ${priced.totals.subtotalCents + shipping}, ${cep}, ${JSON.stringify(address)}::text::jsonb, ${region.id},
-              ${delivery.nextDelivery?.date ?? null}, ${notes ?? null})
+                          cep, address, delivery_region_id, scheduled_delivery, notes, source, conversation_id)
+      values (${user.id}, ${channel}, ${priced.totals.subtotalCents}, ${discount}, ${shipping},
+              ${priced.totals.subtotalCents - discount + shipping}, ${cep}, ${JSON.stringify(address)}::text::jsonb, ${region.id},
+              ${delivery.nextDelivery?.date ?? null}, ${notes ?? null}, ${input.source ?? "site"}, ${input.conversationId ?? null})
       returning id`;
 
     for (const line of priced.lines) {
@@ -147,7 +155,7 @@ export async function createOrder(input: {
 
     await tx`
       insert into order_events (order_id, status, message)
-      values (${order.id}, 'pending', 'Pedido recebido. Aguardando confirmação do pagamento.')`;
+      values (${order.id}, 'pending', ${input.firstEvent ?? "Pedido recebido. Aguardando confirmação do pagamento."})`;
 
     await input.afterCreate?.(tx, order.id);
     return order.id as number;
@@ -160,7 +168,7 @@ export async function getOrder(orderId: number) {
   const [order] = await db()`
     select o.id, o.code, o.channel, o.status, o.subtotal_cents as "subtotalCents", o.discount_cents as "discountCents",
            o.shipping_cents as "shippingCents", o.total_cents as "totalCents", o.cep, o.address,
-           o.scheduled_delivery::text as "scheduledDelivery", o.notes, o.created_at as "createdAt", o.user_id as "userId",
+           o.scheduled_delivery::text as "scheduledDelivery", o.notes, o.source, o.conversation_id as "conversationId", o.created_at as "createdAt", o.user_id as "userId",
            dr.name as "deliveryRegion",
       coalesce((select json_agg(json_build_object(
           'productId', i.product_id, 'productName', i.product_name, 'mode', i.mode, 'quantity', i.quantity,

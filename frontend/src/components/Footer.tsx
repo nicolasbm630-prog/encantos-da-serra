@@ -24,7 +24,7 @@ export function Footer() {
               <li><Link to="/produtos">Todos os produtos</Link></li>
               <li><Link to="/rastrear">Rastrear pedido</Link></li>
               <li><Link to="/pedidos">Meus pedidos</Link></li>
-              <li><Link to="/carrinho">Carrinho</Link></li>
+              <li><Link to="/#como-comprar">Como comprar</Link></li>
             </ul>
           </nav>
           <nav aria-labelledby="footer-empresa">

@@ -17,7 +17,17 @@ type Analytics = {
   statuses: { status: string; orders: number; revenueCents: number }[];
   stock: { valueCents: number; expiredValueCents: number; onHandUnits: number; expiredUnits: number; expiringProducts: number; belowMinimum: number; withShortage: number };
   pending: { openQuotes: number; proposalsToReview: number; unreadMessages: number };
+  sources: { source: "site" | "whatsapp" | "painel"; revenueCents: number; orders: number }[];
+  attendance: {
+    conversations: number; withOrder: number; lost: number; botOnlyOrders: number; escalated: number;
+    avgFirstReplyMinutes: number | null; waitingNow: number; unreadNow: number; openNow: number; oldestWaitingMinutes: number | null;
+    topics: { topic: string; count: number }[]; lostReasons: { reason: string; count: number }[];
+  };
 };
+
+const SOURCE_LABEL: Record<string, string> = { site: "Site", whatsapp: "WhatsApp", painel: "Painel" };
+const TOPIC_NAME: Record<string, string> = { compra: "Compra", atacado: "Atacado", pedido: "Pedido", duvida: "Dúvida", reclamacao: "Reclamação" };
+const minutes = (m: number | null) => (m === null ? "—" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ""}`.trim());
 
 const PERIODS = [
   { days: 7, label: "7 dias" },
@@ -74,6 +84,37 @@ export function DashboardPage() {
               rows={data.daily.filter((d) => d.orders).map((d) => [dayLabel(d.date, { day: "2-digit", month: "2-digit", year: "numeric" }), String(d.orders), brl(d.revenueCents)])} />
           </section>
 
+          <section className="adm-card dash-card dash-wide" aria-labelledby="dash-wa">
+            <header><h2 id="dash-wa">Atendimento pelo WhatsApp</h2><Link to="/admin/atendimento" className="adm-muted" style={{ textDecoration: "underline" }}>Abrir atendimento</Link></header>
+            <div className="dash-mini dash-mini-4">
+              <Mini icon="headset" label="Esperando atendente agora" value={String(data.attendance.waitingNow)}
+                hint={data.attendance.oldestWaitingMinutes !== null ? `mais antigo há ${minutes(data.attendance.oldestWaitingMinutes)}` : "fila vazia"}
+                status={data.attendance.waitingNow ? (data.attendance.oldestWaitingMinutes ?? 0) > 30 ? "critical" : "warning" : undefined} />
+              <Mini icon="chat" label="Conversas no período" value={String(data.attendance.conversations)} hint={`${data.attendance.escalated} passaram para uma pessoa`} />
+              <Mini icon="receipt" label="Viraram pedido" value={data.attendance.conversations ? `${Math.round((data.attendance.withOrder / data.attendance.conversations) * 100)}%` : "—"}
+                hint={`${data.attendance.withOrder} pedidos · ${data.attendance.botOnlyOrders} só com o chatbot`} />
+              <Mini icon="clock" label="1ª resposta humana (média)" value={minutes(data.attendance.avgFirstReplyMinutes)} hint="da entrada na fila até responder" />
+            </div>
+            <div className="dash-two">
+              <div>
+                <h3 className="dash-sub">Assuntos</h3>
+                <RankedBars items={data.attendance.topics.map((t) => ({ name: TOPIC_NAME[t.topic] ?? t.topic, value: t.count, label: String(t.count) }))} empty="Nenhuma conversa no período." />
+              </div>
+              <div>
+                <h3 className="dash-sub">Por que não fechou</h3>
+                <RankedBars items={data.attendance.lostReasons.map((r) => ({ name: r.reason ?? "Sem motivo", value: r.count, label: String(r.count) }))} empty="Nenhuma conversa perdida no período. 🎉" />
+              </div>
+            </div>
+          </section>
+
+          <section className="adm-card dash-card" aria-labelledby="dash-source">
+            <header><h2 id="dash-source">Onde as vendas nasceram</h2><span className="adm-muted">site × WhatsApp</span></header>
+            <RankedBars items={(["whatsapp", "site", "painel"] as const).map((src) => {
+              const row = data.sources.find((x) => x.source === src);
+              return { name: SOURCE_LABEL[src]!, value: row?.revenueCents ?? 0, label: brl(row?.revenueCents ?? 0), sub: `${row?.orders ?? 0} ${row?.orders === 1 ? "pedido" : "pedidos"}` };
+            }).filter((r) => r.value > 0 || r.name !== "Painel")} ordered empty="Nenhuma venda no período." />
+          </section>
+
           <section className="adm-card dash-card" aria-labelledby="dash-channel">
             <header><h2 id="dash-channel">Varejo × atacado</h2><span className="adm-muted">participação no faturamento</span></header>
             <ChannelSplit channels={data.channels} />
@@ -113,7 +154,7 @@ export function DashboardPage() {
           </section>
 
           <section className="adm-card dash-card" aria-labelledby="dash-pending">
-            <header><h2 id="dash-pending">Pendências</h2></header>
+            <header><h2 id="dash-pending">Pendências do site</h2><Link to="/admin/solicitacoes" className="adm-muted" style={{ textDecoration: "underline" }}>Responder</Link></header>
             <div className="dash-mini">
               <Mini icon="receipt" label="Cotações B2B abertas" value={String(data.pending.openQuotes)} status={data.pending.openQuotes ? "warning" : undefined} />
               <Mini icon="farmer" label="Propostas de produtores" value={String(data.pending.proposalsToReview)} hint="para analisar" status={data.pending.proposalsToReview ? "warning" : undefined} />
