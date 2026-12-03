@@ -5,6 +5,7 @@ import { Icon, type IconName } from "../icons";
 import { Link, useLocation } from "../router";
 import { useApi, useDebounced, useStore } from "../store";
 import { Dialog } from "./Dialog";
+import { NewSaleDialog } from "./NewSaleDialog";
 import { OrderPayment, PaymentSettingsDialog } from "./payments";
 import { BulkBar, printPickingList } from "./ordersBulk";
 import { NEXT_ACTION, NEXT_MESSAGE, timeAgo, type Board, type BoardOrder, type Coverage } from "./types";
@@ -60,6 +61,7 @@ export function OrdersPage() {
   const [saving, setSaving] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(new Date());
   const [showPayments, setShowPayments] = useState(false);
+  const [showSale, setShowSale] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   useEffect(() => setSelected(new Set()), [filter, term]);
 
@@ -121,9 +123,11 @@ export function OrdersPage() {
             <Icon name={loading ? "loader" : "route"} className={loading ? "icon-sm spin" : "icon-sm"} />Atualizar
             <span className="adm-muted" style={{ fontWeight: 400 }}>· {updatedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
           </button>
+          <button className="btn btn-primary btn-sm" onClick={() => setShowSale(true)}><Icon name="plus" className="icon-sm" />Nova venda</button>
         </div>
       </div>
       <PaymentSettingsDialog open={showPayments} onClose={() => setShowPayments(false)} />
+      <NewSaleDialog open={showSale} onClose={() => setShowSale(false)} onDone={reload} />
 
       <div className="adm-kpis">
         <Kpi icon="dollar" label="Total de vendas" value={s ? brl(s.salesCents) : "–"}
@@ -196,6 +200,7 @@ export function OrdersPage() {
                         <span className="adm-strong">{o.tradeName ?? o.customerName}</span>
                         <small>
                           <span className="adm-chan" data-chan={o.channel}>{o.channel === "wholesale" ? "Atacado" : "Varejo"}</span>
+                          {o.source === "painel" && <span className="adm-chan" data-chan="painel">Painel</span>}
                           {o.source === "whatsapp" && (
                             o.conversationId
                               ? <Link to={`/admin/atendimento?c=${o.conversationId}`} className="adm-chan" data-chan="whatsapp" onClick={(e) => e.stopPropagation()} title="Abrir a conversa">WhatsApp</Link>
@@ -213,7 +218,7 @@ export function OrdersPage() {
                       </td>
                       <td className="nowrap">
                         {o.scheduledDelivery ? shortDate(o.scheduledDelivery) : "—"}
-                        <small className="adm-muted">{o.region ?? o.cep}</small>
+                        <small className="adm-muted">{o.region ?? (o.cep ? o.cep : "Retirada no local")}</small>
                         {o.deliveryChangedAt && !o.shippedAt && <small className="adm-changed" title={`Alterada em ${dateTime(o.deliveryChangedAt)}`}>Entrega alterada</small>}
                       </td>
                       <td className="num">{brl(o.totalCents)}</td>
@@ -335,7 +340,7 @@ function OrderDetail({ order: o, onAction, onChanged }: { order: BoardOrder; onA
           {o.customerEmail && <><dt>E-mail</dt><dd>{o.customerEmail}</dd></>}
           {o.customerPhone && <><dt>WhatsApp</dt><dd><a href={`https://wa.me/${o.customerPhone}`} target="_blank" rel="noreferrer">{o.customerPhone.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3")}</a></dd></>}
           {o.discountCents > 0 && <><dt>Desconto</dt><dd>−{brl(o.discountCents)}</dd></>}
-          <dt>Região</dt><dd>{o.region ?? "—"} · CEP {o.cep.replace(/(\d{5})(\d{3})/, "$1-$2")}</dd>
+          {o.cep ? <><dt>Região</dt><dd>{o.region ?? "—"} · CEP {o.cep.replace(/(\d{5})(\d{3})/, "$1-$2")}</dd></> : <><dt>Entrega</dt><dd>Retirada no local</dd></>}
           <dt>Rota prevista</dt><dd>{o.scheduledDelivery ? shortDate(o.scheduledDelivery) : "—"}{o.deliveryChangedAt && <> · <b className="adm-changed-inline">alterada em {dateTime(o.deliveryChangedAt)}</b></>}</dd>
           <dt>Recebido em</dt><dd>{dateTime(o.createdAt)}</dd>
         </dl>

@@ -284,3 +284,28 @@ select.att-mini { width: auto; padding-right: 30px; background-position: right 8
 .adm-tabs::-webkit-scrollbar { display: none; }
 .adm-tab { flex: none; }
 .att-composer-row textarea.input { height: 54px; min-height: 54px; padding: 14px 14px; }
+
+/* ---------- Nova venda (Pedidos) ---------- */
+.adm-chan[data-chan="painel"] { background: #e6eef3; color: #1d4f66; margin-left: 4px; }
+.sale { gap: 18px; }
+.sale-block { display: grid; gap: 10px; }
+.sale-block h3 { margin: 0; }
+.sale-seg { justify-self: start; }
+.sale-seg button { height: 36px; }
+.sale-picked { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--cream-2); }
+.sale-picked > div { flex: 1; display: grid; min-width: 0; }
+.sale-avatar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--green-100); color: var(--green-800); font-weight: 700; }
+.sale-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 232px; overflow-y: auto; }
+.sale-results button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: none; text-align: left; cursor: pointer; }
+.sale-results button:hover, .sale-results button:focus-visible { background: var(--cream-2); border-color: var(--line); }
+.sale-results button > span:nth-child(2) { display: grid; min-width: 0; }
+.sale-results small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sale-none { padding: 8px 10px; font-size: 13.5px; }
+.sale-check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); cursor: pointer; }
+.sale-check input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--green-800); }
+.sale-check > span { display: grid; gap: 2px; }
+.sale-check.is-off { opacity: .6; cursor: not-allowed; }
+.sale-methods { display: flex; gap: 6px; flex-wrap: wrap; }
+.sale-methods .chip { height: 32px; padding: 0 12px; font-size: 13px; }
+.sale-warn { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--gold-soft); color: #6d5410; font-size: 13.5px; }
+@media (max-width: 720px) { .sale .att-row2 { flex-direction: column; } }

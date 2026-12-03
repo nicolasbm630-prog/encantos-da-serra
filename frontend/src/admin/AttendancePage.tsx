@@ -436,9 +436,9 @@ function ClientPanel({ data, open, onClose, onSave, onUseCart, onReview }: { dat
 
 // ---------------- Fechar pedido pela conversa ----------------
 
-type Line = { productId: number; mode: "unit" | "box"; quantity: number };
+export type Line = { productId: number; mode: "unit" | "box"; quantity: number };
 
-function linePrice(p: AdminProduct, l: Line) {
+export function linePrice(p: AdminProduct, l: Line) {
   if (l.mode === "unit") return { units: l.quantity, unitCents: p.retail.priceCents, total: p.retail.priceCents * l.quantity };
   const tiers = [...p.wholesale.tiers].sort((a, b) => a.minBoxes - b.minBoxes);
   const tier = tiers.findLast((t) => l.quantity >= t.minBoxes && (t.maxBoxes === null || l.quantity <= t.maxBoxes)) ?? tiers[0];

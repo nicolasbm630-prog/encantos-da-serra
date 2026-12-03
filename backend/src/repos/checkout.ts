@@ -7,6 +7,8 @@ import { pgIntArray } from "../lib/query";
 import type { AuthUser } from "../lib/types";
 import { findProductsByIds, type ProductDto } from "./products";
 import { describeRegion, regionForCep } from "./delivery";
+import { config } from "../config";
+import { todayIn } from "../lib/delivery";
 
 export type ItemInput = { productId: number; mode: PurchaseMode; quantity: number };
 
@@ -98,6 +100,8 @@ export async function createOrder(input: {
   discountCents?: number;
   allowBoxes?: boolean;
   firstEvent?: string;
+  // Venda no painel com retirada no local: sem rota, sem frete, entrega no próprio dia.
+  pickup?: boolean;
 }) {
   const { user, items, cep, address, notes } = input;
   if (items.length === 0) throw badRequest("Nenhum item no pedido");
@@ -111,9 +115,9 @@ export async function createOrder(input: {
   const issue = priced.lines.find((l) => l.issue);
   if (issue) throw new AppError(409, issue.issue!, `Estoque insuficiente para ${issue.product.name}`, priced.lines);
 
-  const region = await regionForCep(cep);
-  const delivery = describeRegion(region, 1);
-  const shipping = shippingCents(region, priced.totals.subtotalCents);
+  const region = input.pickup ? null : await regionForCep(cep);
+  const scheduled = region ? (describeRegion(region, 1).nextDelivery?.date ?? null) : todayIn(config().TZ_BUSINESS);
+  const shipping = region ? shippingCents(region, priced.totals.subtotalCents) : 0;
   const channel = hasBoxes ? "wholesale" : "retail";
   const discount = Math.max(0, Math.round(input.discountCents ?? 0));
   if (discount > priced.totals.subtotalCents) throw badRequest("O desconto não pode ser maior que o subtotal");
@@ -141,8 +145,8 @@ export async function createOrder(input: {
       insert into orders (user_id, channel, subtotal_cents, discount_cents, shipping_cents, total_cents,
                           cep, address, delivery_region_id, scheduled_delivery, notes, source, conversation_id)
       values (${user.id}, ${channel}, ${priced.totals.subtotalCents}, ${discount}, ${shipping},
-              ${priced.totals.subtotalCents - discount + shipping}, ${cep}, ${JSON.stringify(address)}::text::jsonb, ${region.id},
-              ${delivery.nextDelivery?.date ?? null}, ${notes ?? null}, ${input.source ?? "site"}, ${input.conversationId ?? null})
+              ${priced.totals.subtotalCents - discount + shipping}, ${cep}, ${JSON.stringify(address)}::text::jsonb, ${region?.id ?? null},
+              ${scheduled}, ${notes ?? null}, ${input.source ?? "site"}, ${input.conversationId ?? null})
       returning id`;
 
     for (const line of priced.lines) {

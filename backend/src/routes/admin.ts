@@ -16,6 +16,7 @@ import { analytics } from "../repos/analytics";
 import { notifyOrderStatus } from "../repos/conversations";
 import { applyMovement, inventoryOverview, ORDER_FILTERS, ordersBoard, productBatches, productMovements, transitionOrder } from "../repos/inventory";
 import { todayOverview } from "../repos/today";
+import { createManualSale, manualSaleSchema, searchCustomers } from "../repos/manualSale";
 
 const tierSchema = z.object({
   minBoxes: z.number().int().min(1),
@@ -262,6 +263,14 @@ export const adminRoutes = new Hono<AppEnv>()
   .get("/orders", validate("query", z.object({ filter: z.enum(ORDER_FILTERS).default("open"), q: z.string().optional() })), async (c) => {
     const { filter, q } = c.req.valid("query");
     return c.json(await ordersBoard(filter, q));
+  })
+
+  // Nova venda feita pela equipe (balcão, telefone, feira, atacado por e-mail): origem "painel".
+  .get("/customers", validate("query", z.object({ q: z.string().max(80).default("") })), async (c) => {
+    return c.json({ customers: await searchCustomers(c.req.valid("query").q) });
+  })
+  .post("/orders", validate("json", manualSaleSchema), async (c) => {
+    return c.json(await createManualSale(currentUser(c), c.req.valid("json")), 201);
   })
 
   .post("/orders/:code/events", validate("json", orderStatusSchema), async (c) => {
